@@ -6,18 +6,20 @@ function DonorRequests() {
   const {
     currentUser,
     donations = [],
-    setDonations,
+    updateDonation,
     users = [],
   } = useAuth();
 
   const [search, setSearch] = useState("");
   const [successMsg, setSuccessMsg] = useState("");
 
-  // Only requested donations belonging to the current donor
+  // Requests for this donor that still need action:
+  // requested ones to approve or reject,
+  // approved ones to confirm once the food is handed over
   const pendingRequests = donations.filter(
     (donation) =>
       donation.donorId === currentUser?.id &&
-      donation.status === "requested"
+      (donation.status === "requested" || donation.status === "approved")
   );
 
   // Search requests by food name or NGO name
@@ -41,32 +43,27 @@ function DonorRequests() {
     return ngo ? ngo.name : "Unknown NGO";
   }
 
-  function handleApprove(donationId) {
-    setDonations(
-      donations.map((donation) =>
-        donation.id === donationId
-          ? { ...donation, status: "approved" }
-          : donation
-      )
-    );
-
+  // Approve the request in the database
+  async function handleApprove(donationId) {
+    await updateDonation(donationId, { status: "approved" });
     setSuccessMsg("Food request approved successfully!");
   }
 
-  function handleReject(donationId) {
-    setDonations(
-      donations.map((donation) =>
-        donation.id === donationId
-          ? {
-              ...donation,
-              status: "available",
-              requestedBy: null,
-            }
-          : donation
-      )
-    );
-
+  // Reject the request and make the food available again
+  async function handleReject(donationId) {
+    await updateDonation(donationId, {
+      status: "available",
+      requestedBy: null,
+    });
     setSuccessMsg("Food request rejected successfully!");
+  }
+
+  // Confirm that the food was handed over to the volunteer
+  async function handleConfirmDonation(donationId) {
+    await updateDonation(donationId, {
+      donorConfirmedAt: new Date().toISOString(),
+    });
+    setSuccessMsg("Donation confirmed! The volunteer can now collect the food.");
   }
 
   return (
@@ -338,25 +335,52 @@ function DonorRequests() {
                   Review this request and choose an action.
                 </p>
 
-                <div className="flex flex-col sm:flex-row gap-3">
+                {donation.status === "requested" && (
+                  <div className="flex flex-col sm:flex-row gap-3">
 
-                  <button
-                    type="button"
-                    onClick={() => handleApprove(donation.id)}
-                    className="flex-1 px-5 py-3.5 bg-gradient-to-r from-green-700 to-emerald-500 text-white font-bold rounded-xl hover:shadow-lg transition-all duration-300"
-                  >
-                    ✓ Approve Request
-                  </button>
+                    <button
+                      type="button"
+                      onClick={() => handleApprove(donation.id)}
+                      className="flex-1 px-5 py-3.5 bg-gradient-to-r from-green-700 to-emerald-500 text-white font-bold rounded-xl hover:shadow-lg transition-all duration-300"
+                    >
+                      ✓ Approve Request
+                    </button>
 
-                  <button
-                    type="button"
-                    onClick={() => handleReject(donation.id)}
-                    className="flex-1 px-5 py-3.5 bg-red-50 border border-red-100 text-red-700 font-bold rounded-xl hover:bg-red-100 transition-all duration-300"
-                  >
-                    ✕ Reject Request
-                  </button>
+                    <button
+                      type="button"
+                      onClick={() => handleReject(donation.id)}
+                      className="flex-1 px-5 py-3.5 bg-red-50 border border-red-100 text-red-700 font-bold rounded-xl hover:bg-red-100 transition-all duration-300"
+                    >
+                      ✕ Reject Request
+                    </button>
 
-                </div>
+                  </div>
+                )}
+
+                {donation.status === "approved" && (
+                  <div>
+
+                    {donation.donorConfirmedAt ? (
+                      <p className="px-5 py-3.5 bg-green-50 border border-green-200 text-green-800 font-bold rounded-xl text-center">
+                        ✅ Donation confirmed
+                      </p>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => handleConfirmDonation(donation.id)}
+                        className="w-full px-5 py-3.5 bg-gradient-to-r from-green-700 to-emerald-500 text-white font-bold rounded-xl hover:shadow-lg transition-all duration-300"
+                      >
+                        ✅ Confirm Donation
+                      </button>
+                    )}
+
+                    <p className="mt-3 text-xs text-gray-400">
+                      Confirm once you have handed over the food,
+                      so the volunteer knows it was given.
+                    </p>
+
+                  </div>
+                )}
 
               </div>
 
@@ -385,6 +409,8 @@ function DonorRequests() {
               Approving a request changes its status to approved.
               Rejecting a request makes the donation available
               again so another NGO or volunteer can request it.
+              After approving, confirm the donation once you
+              hand over the food, so the volunteer can collect it.
             </p>
 
           </div>

@@ -9,6 +9,8 @@ import NgoHistory from "./sections/NgoHistory";
 import RateDonor from "./sections/RateDonor";
 import NgoProfile from "./sections/NgoProfile";
 import NearbyRestaurants from "./sections/NearbyRestaurants";
+import ComplaintForm from "../../components/ComplaintForm";
+import MessageInbox from "../../components/MessageInbox";
 
 function NGODashboard() {
 const { currentUser, logout } = useAuth();
@@ -60,6 +62,18 @@ const { currentUser, logout } = useAuth();
       label: "Profile",
       icon: "👤",
       description: "View and manage your profile",
+    },
+    {
+      id: "complaints",
+      label: "Complaints",
+      icon: "🛡️",
+      description: "File a complaint",
+    },
+    {
+      id: "messages",
+      label: "Messages",
+      icon: "💬",
+      description: "Messages from the admin",
     },
   ];
 
@@ -359,6 +373,14 @@ const { currentUser, logout } = useAuth();
 
               {activeTab === "profile" && (
                 <NgoProfile />
+              )}
+
+              {activeTab === "complaints" && (
+                <ComplaintForm />
+              )}
+
+              {activeTab === "messages" && (
+                <MessageInbox />
               )}
 
             </div>

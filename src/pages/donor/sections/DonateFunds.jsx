@@ -42,7 +42,7 @@ function DonateFunds() {
   const {
     currentUser,
     moneyDonations = [],
-    setMoneyDonations,
+    addMoneyDonation,
   } = useAuth();
 
   const [selectedMethod, setSelectedMethod] = useState("bkash");
@@ -63,7 +63,7 @@ function DonateFunds() {
 
   const totalTransactions = myMoneyDonations.length;
 
-  function handleConfirm(e) {
+  async function handleConfirm(e) {
     e.preventDefault();
 
     const donationAmount = Number(amount);
@@ -75,24 +75,23 @@ function DonateFunds() {
       return;
     }
 
-    const newPayment = {
-      id: `pay${Date.now()}`,
+    const method =
+      paymentMethods.find(
+        (method) => method.id === selectedMethod
+      )?.label || selectedMethod;
+
+    // Save the record in the database (the payment itself is still a demo)
+    await addMoneyDonation({
       donorId: currentUser.id,
       amount: donationAmount,
-      method:
-        paymentMethods.find(
-          (method) => method.id === selectedMethod
-        )?.label || selectedMethod,
+      method,
       date: new Date().toISOString(),
-    };
-
-    // Demo only — no real payment processing
-    setMoneyDonations([...moneyDonations, newPayment]);
+    });
 
     setSuccessMsg(
       `Demo donation of ৳${donationAmount.toLocaleString(
         "en-BD"
-      )} recorded successfully via ${newPayment.method}!`
+      )} recorded successfully via ${method}!`
     );
 
     setAmount("");

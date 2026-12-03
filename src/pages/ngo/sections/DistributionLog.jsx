@@ -5,118 +5,119 @@ function DistributionLog() {
   const {
     currentUser,
     donations = [],
-    setDonations,
+    updateDonation,
   } = useAuth();
 
-  const [formData, setFormData] = useState({});
   const [search, setSearch] = useState("");
+  const [area, setArea] = useState("");
+  const [estimatedPeopleHelped, setEstimatedPeopleHelped] =
+    useState("");
+  const [selectedId, setSelectedId] = useState(null);
   const [successMsg, setSuccessMsg] = useState("");
+  const [errorMsg, setErrorMsg] = useState("");
 
-  // Delivered food waiting for distribution details
-  const readyToLog = donations.filter(
-    (d) =>
-      d.requestedBy === currentUser?.id &&
-      d.status === "delivered" &&
-      !d.distribution
+  // Delivered donations of this NGO without a distribution record
+  const pendingLogs = donations.filter(
+    (donation) =>
+      donation.status === "delivered" &&
+      donation.requestedBy === currentUser?.id &&
+      !donation.distribution
   );
 
-  // Already saved distribution records
-  const alreadyLogged = donations.filter(
-    (d) =>
-      d.requestedBy === currentUser?.id &&
-      d.distribution
+  // Already logged distributions of this NGO
+  const loggedDistributions = donations.filter(
+    (donation) =>
+      donation.status === "delivered" &&
+      donation.requestedBy === currentUser?.id &&
+      donation.distribution
   );
 
   // Statistics
-  const totalDistributions = alreadyLogged.length;
-
-  const pendingLogs = readyToLog.length;
-
-  const totalPeopleHelped = alreadyLogged.reduce(
+  const totalDistributed = loggedDistributions.length;
+  const totalPeopleHelped = loggedDistributions.reduce(
     (total, donation) =>
       total +
       (Number(donation.distribution?.estimatedPeopleHelped) || 0),
     0
   );
 
-  // Search logged records
-  const filteredLogs = alreadyLogged.filter((donation) => {
-    const foodName = donation.foodItems?.[0]?.name || "";
-    const area = donation.distribution?.area || "";
-
+  // Search pending logs by food name or area
+  const filteredPending = pendingLogs.filter((donation) => {
     const searchText = search.toLowerCase();
 
+    const foodName =
+      donation.foodItems?.[0]?.name?.toLowerCase() || "";
+
+    const location =
+      donation.pickupLocation?.toLowerCase() || "";
+
     return (
-      foodName.toLowerCase().includes(searchText) ||
-      area.toLowerCase().includes(searchText)
+      foodName.includes(searchText) ||
+      location.includes(searchText)
     );
   });
 
-  function handleChange(donationId, field, value) {
-    setFormData((previous) => ({
-      ...previous,
-      [donationId]: {
-        ...previous[donationId],
-        [field]: value,
-      },
-    }));
+  function handleSelect(id) {
+    setSelectedId(id);
+    setArea("");
+    setEstimatedPeopleHelped("");
+    setErrorMsg("");
+    setSuccessMsg("");
   }
 
-  function handleSubmit(donationId) {
-    const data = formData[donationId];
+  function handleCancel() {
+    setSelectedId(null);
+    setArea("");
+    setEstimatedPeopleHelped("");
+    setErrorMsg("");
+  }
 
-    const area = data?.area?.trim();
-    const peopleHelped = Number(data?.estimatedPeopleHelped);
+  // Save the distribution record in the database
+  async function handleSubmit(e) {
+    e.preventDefault();
+    setErrorMsg("");
+    setSuccessMsg("");
 
-    if (
-      !area ||
-      !Number.isInteger(peopleHelped) ||
-      peopleHelped <= 0
-    ) {
+    if (!area.trim()) {
+      setErrorMsg("Please enter the distribution area.");
       return;
     }
 
+    if (
+      estimatedPeopleHelped === "" ||
+      Number(estimatedPeopleHelped) < 1
+    ) {
+      setErrorMsg(
+        "Please enter a valid number of people helped."
+      );
+      return;
+    }
+
+    // Today's date, YYYY-MM-DD
+    const today = new Date().toISOString().split("T")[0];
+
     const donation = donations.find(
-      (item) =>
-        item.id === donationId &&
-        item.requestedBy === currentUser?.id &&
-        item.status === "delivered" &&
-        !item.distribution
+      (item) => item.id === selectedId
     );
 
-    if (!donation) return;
+    const foodName =
+      donation?.foodItems?.[0]?.name || "Food";
 
-    const distributionDetails = {
-      area,
-      estimatedPeopleHelped: peopleHelped,
-      date: new Date().toISOString().split("T")[0],
-    };
-
-    setDonations((previousDonations) =>
-      previousDonations.map((item) =>
-        item.id === donationId &&
-        item.requestedBy === currentUser?.id &&
-        item.status === "delivered" &&
-        !item.distribution
-          ? {
-              ...item,
-              distribution: distributionDetails,
-            }
-          : item
-      )
-    );
-
-    setFormData((previous) => {
-      const updated = { ...previous };
-      delete updated[donationId];
-      return updated;
+    await updateDonation(selectedId, {
+      distribution: {
+        area: area.trim(),
+        estimatedPeopleHelped: Number(estimatedPeopleHelped),
+        date: today,
+      },
     });
 
     setSuccessMsg(
-      `Distribution log saved for ${
-        donation.foodItems?.[0]?.name || "Food Donation"
-      }.`
+      `Distribution logged for ${foodName} in ${area.trim()}.`
     );
+
+    setSelectedId(null);
+    setArea("");
+    setEstimatedPeopleHelped("");
   }
 
   function formatDate(dateString) {
@@ -137,27 +138,30 @@ function DistributionLog() {
 
   const stats = [
     {
-      title: "Total Distributions",
-      value: totalDistributions,
-      icon: "🚚",
-      bg: "bg-green-100",
-      color: "text-green-800",
-    },
-    {
       title: "Pending Logs",
-      value: pendingLogs,
-      icon: "📝",
+      value: pendingLogs.length,
+      icon: "📋",
       bg: "bg-orange-100",
       color: "text-orange-700",
     },
     {
-      title: "Estimated People Helped",
+      title: "Distributions Logged",
+      value: totalDistributed,
+      icon: "✅",
+      bg: "bg-green-100",
+      color: "text-green-700",
+    },
+    {
+      title: "People Helped",
       value: totalPeopleHelped,
       icon: "👥",
-      bg: "bg-emerald-100",
-      color: "text-emerald-700",
+      bg: "bg-blue-100",
+      color: "text-blue-700",
     },
   ];
+
+  const inputStyle =
+    "w-full px-4 py-3.5 bg-gray-50 border border-gray-200 rounded-xl outline-none focus:border-green-500 focus:ring-4 focus:ring-green-100 transition";
 
   return (
     <div className="w-full space-y-8">
@@ -170,7 +174,7 @@ function DistributionLog() {
         <div className="relative">
 
           <span className="inline-flex items-center gap-2 px-4 py-2 bg-white/15 border border-white/20 rounded-full text-sm font-semibold">
-            🚚 Food Distribution Management
+            📋 Distribution Management
           </span>
 
           <h2 className="mt-5 text-3xl sm:text-4xl font-extrabold">
@@ -178,22 +182,22 @@ function DistributionLog() {
           </h2>
 
           <p className="mt-4 text-green-50/90 max-w-2xl leading-7">
-            Record food distribution activities, track the
-            communities you support, and maintain organized
-            distribution records.
+            Record where the delivered food was distributed.
+            Keep accurate records of your distribution efforts
+            and the people you have supported.
           </p>
 
           <div className="mt-7 inline-flex items-center gap-3 bg-white/15 px-5 py-3 rounded-xl">
 
-            <span className="text-2xl">💚</span>
+            <span className="text-2xl">👥</span>
 
             <div>
               <p className="text-xs text-green-100">
-                Community Impact
+                Total People Helped
               </p>
 
               <p className="font-bold">
-                {totalPeopleHelped} Estimated People Helped
+                {totalPeopleHelped} People
               </p>
             </div>
 
@@ -209,7 +213,7 @@ function DistributionLog() {
         {stats.map((stat) => (
           <div
             key={stat.title}
-            className="bg-white border border-green-100 rounded-2xl p-6 shadow-sm hover:shadow-lg transition-all duration-300"
+            className="bg-white border border-green-100 rounded-2xl p-6 shadow-sm"
           >
 
             <div
@@ -237,7 +241,7 @@ function DistributionLog() {
       {successMsg && (
         <div
           role="status"
-          className="bg-green-50 border border-green-200 rounded-2xl p-5 flex items-start justify-between gap-4"
+          className="flex items-start justify-between gap-4 bg-green-50 border border-green-200 rounded-2xl p-5"
         >
 
           <div className="flex items-start gap-3">
@@ -246,7 +250,7 @@ function DistributionLog() {
 
             <div>
               <p className="font-bold text-green-800">
-                Distribution Saved!
+                Distribution Logged!
               </p>
 
               <p className="mt-1 text-sm text-green-700">
@@ -268,322 +272,337 @@ function DistributionLog() {
         </div>
       )}
 
-      {/* PENDING DISTRIBUTION LOGS */}
-      <div className="bg-white border border-green-100 rounded-3xl p-6 sm:p-8 shadow-sm">
+      {/* SEARCH */}
+      <div className="bg-white border border-green-100 rounded-3xl p-6 sm:p-7 shadow-sm">
 
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-7">
+        <h3 className="text-xl font-extrabold text-green-950">
+          🔍 Find Deliveries
+        </h3>
 
-          <div>
+        <p className="mt-2 text-sm text-gray-500">
+          Search delivered food that needs a distribution record
+        </p>
 
-            <h3 className="text-xl sm:text-2xl font-extrabold text-green-950">
-              📝 Pending Distribution Logs
-            </h3>
+        <input
+          type="text"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Search by food or location..."
+          className={`${inputStyle} mt-5`}
+        />
 
-            <p className="mt-2 text-sm text-gray-500">
-              Add distribution details for delivered food
-            </p>
+        <div className="mt-5 pt-4 border-t border-gray-100">
 
-          </div>
-
-          <span className="self-start px-4 py-2 bg-orange-50 text-orange-700 rounded-full text-sm font-bold">
-            {pendingLogs} Pending
-          </span>
+          <p className="text-sm text-gray-500">
+            <span className="font-bold text-green-800">
+              {filteredPending.length}
+            </span>
+            {" "}deliveries waiting for a distribution log
+          </p>
 
         </div>
 
-        {readyToLog.length === 0 ? (
+      </div>
 
-          <div className="bg-green-50 border border-green-100 rounded-2xl p-8 text-center">
+      {/* PENDING DISTRIBUTION LOGS */}
+      {filteredPending.length === 0 ? (
 
-            <div className="text-5xl mb-4">
-              📭
-            </div>
+        <div className="bg-white border border-green-100 rounded-3xl p-10 sm:p-16 text-center shadow-sm">
 
-            <h4 className="font-bold text-green-900">
-              No Pending Distribution Logs
-            </h4>
-
-            <p className="mt-2 text-sm text-gray-500">
-              Delivered food without a distribution record
-              will appear here.
-            </p>
-
+          <div className="w-24 h-24 bg-green-50 rounded-full flex items-center justify-center text-5xl mx-auto">
+            📭
           </div>
 
-        ) : (
+          <h3 className="mt-6 text-2xl font-extrabold text-green-950">
+            {pendingLogs.length === 0
+              ? "No Deliveries Awaiting a Log"
+              : "No Matching Deliveries"}
+          </h3>
 
-          <div className="space-y-6">
+          <p className="mt-4 text-gray-500 max-w-md mx-auto leading-7">
+            {pendingLogs.length === 0
+              ? "There are no delivered food items without a distribution log. When you deliver food, log its distribution here."
+              : "No delivered food matches your search. Try changing your search text."}
+          </p>
 
-            {readyToLog.map((donation) => {
+        </div>
 
-              const entry = formData[donation.id] || {};
+      ) : (
 
-              return (
-                <form
-                  key={donation.id}
-                  onSubmit={(event) => {
-                    event.preventDefault();
-                    handleSubmit(donation.id);
-                  }}
-                  className="border border-green-100 rounded-2xl overflow-hidden"
-                >
+        <div className="space-y-6">
 
-                  <div className="bg-green-50 px-5 sm:px-6 py-5 border-b border-green-100">
+          {filteredPending.map((donation) => {
+            const isSelected = selectedId === donation.id;
 
-                    <div className="flex flex-col sm:flex-row sm:items-center gap-4">
+            return (
+              <div
+                key={donation.id}
+                className="bg-white border border-green-100 rounded-3xl overflow-hidden shadow-sm hover:shadow-lg transition-all duration-300"
+              >
 
-                      <div className="w-12 h-12 bg-green-100 rounded-xl flex items-center justify-center text-2xl">
+                <div className="flex flex-col lg:flex-row">
+
+                  {/* FOOD IMAGE */}
+                  <div className="lg:w-64 shrink-0 bg-green-50">
+
+                    {donation.foodImage ? (
+                      <img
+                        src={donation.foodImage}
+                        alt={
+                          donation.foodItems?.[0]?.name ||
+                          "Food Donation"
+                        }
+                        className="w-full h-56 lg:h-full object-cover"
+                      />
+                    ) : (
+                      <div className="w-full h-56 lg:h-full min-h-56 flex items-center justify-center text-6xl">
                         🍱
                       </div>
+                    )}
 
-                      <div className="flex-1">
+                  </div>
 
-                        <h4 className="text-lg font-extrabold text-green-950">
-                          {donation.foodItems?.[0]?.name ||
-                            "Food Donation"}
-                        </h4>
+                  {/* DETAILS */}
+                  <div className="flex-1 min-w-0 p-6 sm:p-7">
 
-                        <p className="mt-1 text-sm text-gray-500">
-                          Quantity:{" "}
+                    <div className="flex flex-wrap items-center gap-3">
+
+                      <span className="inline-block px-3 py-1 bg-green-50 text-green-800 rounded-full text-xs font-bold">
+                        {donation.category || "Food"}
+                      </span>
+
+                      <span className="inline-block px-3 py-1 bg-emerald-50 text-emerald-800 rounded-full text-xs font-bold">
+                        ✅ Delivered
+                      </span>
+
+                    </div>
+
+                    <h3 className="mt-3 text-xl sm:text-2xl font-extrabold text-green-950 break-words">
+                      {donation.foodItems?.[0]?.name ||
+                        "Food Donation"}
+                    </h3>
+
+                    <div className="mt-5 grid sm:grid-cols-2 gap-4">
+
+                      <div className="bg-gray-50 rounded-xl p-4">
+
+                        <p className="text-xs text-gray-400 font-semibold">
+                          📦 Food Quantity
+                        </p>
+
+                        <p className="mt-2 text-sm font-bold text-gray-800">
                           {donation.totalQuantity || "Not specified"}
                         </p>
 
                       </div>
 
-                      <span className="self-start px-3 py-1.5 bg-orange-100 text-orange-700 rounded-full text-xs font-bold">
-                        Awaiting Log
-                      </span>
+                      <div className="bg-gray-50 rounded-xl p-4">
 
-                    </div>
+                        <p className="text-xs text-gray-400 font-semibold">
+                          📍 Pickup Location
+                        </p>
 
-                  </div>
-
-                  <div className="p-5 sm:p-6">
-
-                    <div className="grid md:grid-cols-2 gap-5">
-
-                      {/* DISTRIBUTION AREA */}
-                      <div>
-
-                        <label
-                          htmlFor={`area-${donation.id}`}
-                          className="block text-sm font-semibold text-gray-700 mb-2"
-                        >
-                          Distribution Area *
-                        </label>
-
-                        <input
-                          id={`area-${donation.id}`}
-                          type="text"
-                          required
-                          value={entry.area || ""}
-                          onChange={(event) =>
-                            handleChange(
-                              donation.id,
-                              "area",
-                              event.target.value
-                            )
-                          }
-                          placeholder="e.g. Chattogram"
-                          className="w-full px-4 py-3.5 bg-gray-50 border border-gray-200 rounded-xl outline-none focus:border-green-500 focus:ring-4 focus:ring-green-100 transition"
-                        />
+                        <p className="mt-2 text-sm font-bold text-gray-800 break-words">
+                          {donation.pickupLocation || "Not specified"}
+                        </p>
 
                       </div>
 
-                      {/* PEOPLE HELPED */}
-                      <div>
+                      <div className="bg-gray-50 rounded-xl p-4">
 
-                        <label
-                          htmlFor={`people-${donation.id}`}
-                          className="block text-sm font-semibold text-gray-700 mb-2"
-                        >
-                          Estimated People Helped *
-                        </label>
+                        <p className="text-xs text-gray-400 font-semibold">
+                          ⏰ Pickup Time
+                        </p>
 
-                        <input
-                          id={`people-${donation.id}`}
-                          type="number"
-                          min="1"
-                          step="1"
-                          required
-                          value={entry.estimatedPeopleHelped || ""}
-                          onChange={(event) =>
-                            handleChange(
-                              donation.id,
-                              "estimatedPeopleHelped",
-                              event.target.value
-                            )
-                          }
-                          placeholder="e.g. 50"
-                          className="w-full px-4 py-3.5 bg-gray-50 border border-gray-200 rounded-xl outline-none focus:border-green-500 focus:ring-4 focus:ring-green-100 transition"
-                        />
+                        <p className="mt-2 text-sm font-bold text-gray-800">
+                          {donation.pickupTimeWindow || "Not specified"}
+                        </p>
+
+                      </div>
+
+                      <div className="bg-gray-50 rounded-xl p-4">
+
+                        <p className="text-xs text-gray-400 font-semibold">
+                          📅 Delivered On
+                        </p>
+
+                        <p className="mt-2 text-sm font-bold text-gray-800">
+                          {formatDate(donation.deliveredAt)}
+                        </p>
 
                       </div>
 
                     </div>
 
-                    <div className="mt-6 bg-blue-50 border border-blue-100 rounded-xl p-4">
+                    {/* LOG FORM */}
+                    {isSelected ? (
 
-                      <p className="text-sm text-blue-800 leading-6">
-                        💡 Please enter the distribution area
-                        and an estimated number of people helped.
-                        This information will be saved in
-                        your distribution records.
-                      </p>
+                      <form
+                        onSubmit={handleSubmit}
+                        className="mt-6 bg-green-50 border border-green-100 rounded-2xl p-5 sm:p-6"
+                      >
 
-                    </div>
+                        <h4 className="text-lg font-extrabold text-green-950">
+                          📋 Log Distribution Details
+                        </h4>
 
-                    <button
-                      type="submit"
-                      className="mt-6 w-full sm:w-auto px-7 py-3.5 bg-gradient-to-r from-green-700 to-emerald-500 text-white font-bold rounded-xl hover:shadow-lg transition-all duration-300"
-                    >
-                      💾 Save Distribution Log
-                    </button>
+                        <p className="mt-2 text-sm text-gray-600">
+                          Enter where the food was distributed
+                          and how many people it helped.
+                        </p>
 
-                  </div>
+                        <div className="mt-5 space-y-5">
 
-                </form>
-              );
-            })}
+                          <div>
 
-          </div>
+                            <label
+                              htmlFor="distributionArea"
+                              className="block text-sm font-semibold text-gray-700 mb-2"
+                            >
+                              Distribution Area *
+                            </label>
 
-        )}
+                            <input
+                              id="distributionArea"
+                              type="text"
+                              value={area}
+                              onChange={(e) => setArea(e.target.value)}
+                              placeholder="e.g., Chattogram University Hall"
+                              className={inputStyle}
+                            />
 
-      </div>
+                          </div>
 
-      {/* LOGGED DISTRIBUTIONS */}
-      <div className="bg-white border border-green-100 rounded-3xl p-6 sm:p-8 shadow-sm">
+                          <div>
 
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5 mb-7">
+                            <label
+                              htmlFor="peopleHelped"
+                              className="block text-sm font-semibold text-gray-700 mb-2"
+                            >
+                              Estimated People Helped *
+                            </label>
 
-          <div>
+                            <input
+                              id="peopleHelped"
+                              type="number"
+                              min="1"
+                              value={estimatedPeopleHelped}
+                              onChange={(e) =>
+                                setEstimatedPeopleHelped(e.target.value)
+                              }
+                              placeholder="e.g., 50"
+                              className={inputStyle}
+                            />
 
-            <h3 className="text-xl sm:text-2xl font-extrabold text-green-950">
-              📋 Logged Distributions
-            </h3>
+                          </div>
 
-            <p className="mt-2 text-sm text-gray-500">
-              Review your saved food distribution records
-            </p>
+                        </div>
 
-          </div>
+                        {errorMsg && (
+                          <p className="mt-4 text-sm font-semibold text-red-600">
+                            {errorMsg}
+                          </p>
+                        )}
 
-          <div className="w-full lg:w-72">
+                        <div className="mt-6 flex flex-wrap gap-3">
 
-            <input
-              type="text"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder="Search food or area..."
-              aria-label="Search distribution records"
-              className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl outline-none focus:border-green-500 focus:ring-4 focus:ring-green-100 transition"
-            />
+                          <button
+                            type="submit"
+                            className="px-7 py-3 bg-gradient-to-r from-green-700 to-emerald-500 text-white rounded-xl font-bold hover:shadow-lg transition"
+                          >
+                            ✅ Save Distribution Log
+                          </button>
 
-          </div>
+                          <button
+                            type="button"
+                            onClick={handleCancel}
+                            className="px-7 py-3 bg-white border border-gray-200 text-gray-600 rounded-xl font-semibold hover:bg-gray-50 transition"
+                          >
+                            Cancel
+                          </button>
 
-        </div>
+                        </div>
 
-        {filteredLogs.length === 0 ? (
+                      </form>
 
-          <div className="bg-gray-50 border border-gray-100 rounded-2xl p-8 text-center">
+                    ) : (
 
-            <div className="text-5xl mb-4">
-              📂
-            </div>
+                      <div className="mt-6">
 
-            <h4 className="font-bold text-gray-800">
-              {alreadyLogged.length === 0
-                ? "No Distribution Records Yet"
-                : "No Matching Records"}
-            </h4>
+                        <button
+                          type="button"
+                          onClick={() => handleSelect(donation.id)}
+                          className="w-full sm:w-auto px-7 py-3.5 bg-gradient-to-r from-green-700 to-emerald-500 text-white rounded-xl font-bold hover:shadow-lg transition"
+                        >
+                          📋 Log Distribution
+                        </button>
 
-            <p className="mt-2 text-sm text-gray-500">
-              {alreadyLogged.length === 0
-                ? "Saved distribution logs will appear here."
-                : "Try searching with another food name or area."}
-            </p>
+                      </div>
 
-          </div>
-
-        ) : (
-
-          <div className="space-y-4">
-
-            {filteredLogs.map((donation) => (
-
-              <div
-                key={donation.id}
-                className="border border-green-100 rounded-2xl p-5 sm:p-6 hover:bg-green-50/40 transition"
-              >
-
-                <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
-
-                  <div className="flex items-start gap-4">
-
-                    <div className="w-12 h-12 shrink-0 bg-green-100 rounded-xl flex items-center justify-center text-2xl">
-                      🍱
-                    </div>
-
-                    <div className="min-w-0">
-
-                      <h4 className="text-lg font-extrabold text-green-950">
-                        {donation.foodItems?.[0]?.name ||
-                          "Food Donation"}
-                      </h4>
-
-                      <p className="mt-2 text-sm text-gray-500">
-                        📍 {donation.distribution?.area}
-                      </p>
-
-                    </div>
+                    )}
 
                   </div>
-
-                  <span className="self-start px-4 py-2 bg-green-100 text-green-800 rounded-full text-xs font-bold">
-                    ✅ Logged
-                  </span>
 
                 </div>
 
-                <div className="mt-5 grid sm:grid-cols-3 gap-4">
+              </div>
+            );
+          })}
 
-                  <div className="bg-gray-50 rounded-xl p-4">
+        </div>
 
-                    <p className="text-xs text-gray-400 font-semibold">
-                      Distribution Area
-                    </p>
+      )}
 
-                    <p className="mt-2 text-sm font-bold text-gray-800 break-words">
-                      {donation.distribution?.area ||
-                        "Not specified"}
-                    </p>
+      {/* LOGGED DISTRIBUTIONS */}
+      {loggedDistributions.length > 0 && (
 
-                  </div>
+        <div className="bg-white border border-green-100 rounded-3xl p-6 sm:p-8 shadow-sm">
 
-                  <div className="bg-gray-50 rounded-xl p-4">
+          <h3 className="text-xl font-extrabold text-green-950">
+            📚 Logged Distributions
+          </h3>
 
-                    <p className="text-xs text-gray-400 font-semibold">
-                      Estimated People Helped
-                    </p>
+          <p className="mt-2 text-sm text-gray-500">
+            Your recorded food distribution history
+          </p>
 
-                    <p className="mt-2 text-sm font-bold text-green-800">
-                      {donation.distribution?.estimatedPeopleHelped ?? 0}
-                    </p>
+          <div className="mt-7 space-y-4">
 
-                  </div>
+            {loggedDistributions.map((donation) => (
 
-                  <div className="bg-gray-50 rounded-xl p-4">
+              <div
+                key={donation.id}
+                className="bg-gray-50 border border-gray-100 rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+              >
 
-                    <p className="text-xs text-gray-400 font-semibold">
-                      Distribution Date
-                    </p>
+                <div className="min-w-0">
 
-                    <p className="mt-2 text-sm font-bold text-gray-800">
-                      {formatDate(donation.distribution?.date)}
-                    </p>
+                  <h4 className="font-bold text-green-950 break-words">
+                    {donation.foodItems?.[0]?.name || "Food Donation"}
+                  </h4>
 
-                  </div>
+                  <p className="mt-2 text-sm text-gray-500">
+                    Distributed in{" "}
+                    <span className="font-semibold text-gray-800">
+                      {donation.distribution?.area}
+                    </span>
+                  </p>
+
+                  <p className="mt-1 text-xs text-gray-400">
+                    {formatDate(donation.distribution?.date)}
+                  </p>
+
+                </div>
+
+                <div className="shrink-0 bg-white border border-green-100 rounded-xl px-5 py-3 text-center">
+
+                  <p className="text-xs text-gray-400">
+                    People Helped
+                  </p>
+
+                  <p className="mt-1 text-2xl font-extrabold text-green-800">
+                    {donation.distribution?.estimatedPeopleHelped}
+                  </p>
 
                 </div>
 
@@ -593,11 +612,11 @@ function DistributionLog() {
 
           </div>
 
-        )}
+        </div>
 
-      </div>
+      )}
 
-      {/* INFORMATION */}
+      {/* INFORMATION CARD */}
       <div className="bg-emerald-50 border border-emerald-100 rounded-2xl p-5 sm:p-6">
 
         <div className="flex items-start gap-4">
@@ -609,15 +628,14 @@ function DistributionLog() {
           <div>
 
             <h3 className="font-bold text-green-900">
-              How Distribution Logging Works
+              Why Distribution Records Matter
             </h3>
 
             <p className="mt-2 text-sm text-gray-600 leading-7">
-              Once food is marked as delivered in
-              My Collections, it becomes available
-              for distribution logging. Enter the
-              distribution area and estimated people
-              helped, then save the record.
+              Logging distributions creates a record of
+              where donated food went and who it helped.
+              It helps FoodShare track its community impact
+              and build trust with donors.
             </p>
 
           </div>

@@ -1,42 +1,11 @@
 import { useState } from "react";
-
-// Demo complaints only.
-// No complaint submission form or backend is connected yet.
-const dummyComplaints = [
-  {
-    id: 1,
-    from: "Hope Foundation",
-    subject: "Food quality issue",
-    status: "open",
-    date: "2026-09-19",
-  },
-  {
-    id: 2,
-    from: "Rahim Uddin",
-    subject: "Volunteer did not show up",
-    status: "resolved",
-    date: "2026-09-17",
-  },
-];
+import { useAuth } from "../../../context/AuthContext";
 
 function Complaints() {
-  const [complaints, setComplaints] = useState(dummyComplaints);
+  // Complaints are loaded from the database
+  const { complaints = [], resolveComplaint } = useAuth();
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
-
-  // ==========================================
-  // EXISTING RESOLVE FUNCTIONALITY
-  // ==========================================
-
-  function resolveComplaint(id) {
-    setComplaints((previousComplaints) =>
-      previousComplaints.map((complaint) =>
-        complaint.id === id
-          ? { ...complaint, status: "resolved" }
-          : complaint
-      )
-    );
-  }
 
   // ==========================================
   // STATISTICS
@@ -361,7 +330,7 @@ function Complaints() {
                         <div className="flex flex-wrap items-center gap-3">
 
                           <span className="text-xs font-bold text-green-700 bg-green-50 px-3 py-1.5 rounded-full">
-                            Report #{complaint.id}
+                            Report #{String(complaint.id).slice(-6)}
                           </span>
 
                           <span
@@ -382,11 +351,11 @@ function Complaints() {
                           {complaint.subject}
                         </h4>
 
-                        <p className="mt-2 text-sm text-gray-500 leading-6">
-                          {isResolved
-                            ? "This complaint has been marked as resolved."
-                            : "This complaint is awaiting review or resolution."}
-                        </p>
+                        {complaint.message && (
+                          <p className="mt-2 text-sm text-gray-500 leading-6">
+                            {complaint.message}
+                          </p>
+                        )}
 
                       </div>
 
@@ -538,14 +507,6 @@ function Complaints() {
               and mark open complaints as resolved.
               Resolved complaints remain visible
               for monitoring purposes.
-            </p>
-
-            <p className="mt-3 text-xs text-gray-500 leading-6">
-              Demo Mode: Complaint records are currently
-              stored in local component state. Changes
-              are not saved to a backend and will reset
-              when the page is refreshed or this
-              component is remounted.
             </p>
 
           </div>

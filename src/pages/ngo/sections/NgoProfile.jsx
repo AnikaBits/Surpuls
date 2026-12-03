@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useAuth } from "../../../context/AuthContext";
 
 function NgoProfile() {
-  const { currentUser } = useAuth();
+  const { currentUser, updateProfile } = useAuth();
 
   const [form, setForm] = useState({
     name: currentUser?.name || "",
@@ -11,6 +11,7 @@ function NgoProfile() {
   });
 
   const [saved, setSaved] = useState(false);
+  const [errorMsg, setErrorMsg] = useState("");
   const [isEditing, setIsEditing] = useState(false);
 
   // Keep form synchronized when the logged-in user changes
@@ -41,14 +42,28 @@ function NgoProfile() {
     setSaved(false);
   }
 
-  function handleSave(event) {
+  // Save the profile in the database
+  async function handleSave(event) {
     event.preventDefault();
+    setErrorMsg("");
 
     if (!form.name.trim()) {
       return;
     }
 
-    // Demo only: changes are not written to AuthContext/database.
+    const result = await updateProfile(currentUser.id, {
+      name: form.name.trim(),
+      phone: form.phone,
+      address: form.address,
+    });
+
+    // updateProfile returns { success: true } or { success: false },
+    // so check .success, not just whether a value came back
+    if (!result || !result.success) {
+      setErrorMsg("Could not save the profile. Please try again.");
+      return;
+    }
+
     setSaved(true);
     setIsEditing(false);
   }
@@ -268,33 +283,6 @@ function NgoProfile() {
 
         </div>
 
-        {/* DEMO NOTICE */}
-        <div className="mb-7 bg-amber-50 border border-amber-200 rounded-2xl p-4 sm:p-5">
-
-          <div className="flex items-start gap-3">
-
-            <span className="text-xl">
-              ℹ️
-            </span>
-
-            <div>
-
-              <p className="font-bold text-amber-900 text-sm">
-                Demo Profile Editing
-              </p>
-
-              <p className="mt-1 text-sm text-amber-800 leading-6">
-                Profile changes are currently shown in this
-                page only. They are not saved to the
-                database or your account.
-              </p>
-
-            </div>
-
-          </div>
-
-        </div>
-
         {/* SUCCESS MESSAGE */}
         {saved && (
           <div
@@ -311,18 +299,29 @@ function NgoProfile() {
               <div>
 
                 <p className="font-bold text-green-900">
-                  Changes Applied in Demo!
+                  Profile saved successfully!
                 </p>
 
                 <p className="mt-1 text-sm text-green-700">
-                  Your profile preview has been updated.
-                  These changes are not permanently saved.
+                  Your profile has been updated and saved in the database.
                 </p>
 
               </div>
 
             </div>
 
+          </div>
+        )}
+
+        {/* ERROR MESSAGE */}
+        {errorMsg && (
+          <div
+            role="alert"
+            className="mb-7 bg-red-50 border border-red-200 rounded-2xl p-5"
+          >
+            <p className="text-sm font-semibold text-red-700">
+              {errorMsg}
+            </p>
           </div>
         )}
 
@@ -456,7 +455,7 @@ function NgoProfile() {
                 disabled={!form.name.trim()}
                 className="px-8 py-3.5 bg-gradient-to-r from-green-700 to-emerald-500 text-white font-bold rounded-xl hover:shadow-lg disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-300"
               >
-                💾 Save Changes (Demo)
+                💾 Save Changes
               </button>
 
               <button
@@ -486,7 +485,7 @@ function NgoProfile() {
 
           {hasChanges && isEditing && (
             <p className="text-sm text-amber-700 font-medium">
-              ⚠️ You have unsaved demo changes.
+              ⚠️ You have unsaved changes.
             </p>
           )}
 

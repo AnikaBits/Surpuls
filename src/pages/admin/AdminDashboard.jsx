@@ -1,66 +1,99 @@
 import { useState } from "react";
+
 import { useAuth } from "../../context/AuthContext";
+
 import { useNavigate } from "react-router-dom";
 
+
 import PendingApprovals from "./sections/PendingApprovals";
+
 import AllUsers from "./sections/AllUsers";
+
 import AllDonations from "./sections/AllDonations";
+
 import TransactionTrail from "./sections/TransactionTrail";
+
 import AnalyticsDashboard from "./sections/AnalyticsDashboard";
+
 import Complaints from "./sections/Complaints";
+
+import Messages from "./sections/Messages.jsx";
+
 import MoneyDonationLog from "./sections/MoneyDonationLog";
 
+
 function AdminDashboard() {
+
   const { currentUser, logout } = useAuth();
+
   const navigate = useNavigate();
 
+
   const [activeTab, setActiveTab] = useState("pendingApprovals");
+
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
+
   const tabs = [
+
     {
       id: "pendingApprovals",
       label: "Pending Approvals",
       icon: "⏳",
       description: "Review and manage pending user approvals",
     },
+
     {
       id: "allUsers",
       label: "All Users",
       icon: "👥",
       description: "View and manage registered platform users",
     },
+
     {
       id: "allDonations",
       label: "All Donations",
       icon: "🍱",
       description: "Monitor food donations across the platform",
     },
+
     {
       id: "transactionTrail",
       label: "Transaction Trail",
       icon: "🔄",
       description: "Track food donation and collection activities",
     },
+
     {
       id: "analytics",
       label: "Analytics",
       icon: "📊",
       description: "Explore platform statistics and insights",
     },
+
     {
       id: "complaints",
       label: "Complaints",
       icon: "📩",
       description: "Review and manage reported complaints",
     },
+
+    {
+      id: "messages",
+      label: "Messages",
+      icon: "💬",
+      description: "Send messages to users",
+    },
+
     {
       id: "moneyLog",
       label: "Money Donation Log",
       icon: "💰",
       description: "Review recorded monetary donations",
     },
+
   ];
+
 
   const activeTabInfo =
     tabs.find((tab) => tab.id === activeTab) || tabs[0];
@@ -72,12 +105,15 @@ function AdminDashboard() {
     navigate("/login");
   }
 
+
   function handleTabChange(tabId) {
     setActiveTab(tabId);
     setSidebarOpen(false);
   }
 
+
   return (
+
     <div className="min-h-screen bg-[#f5faf6] flex">
 
       {/* MOBILE OVERLAY */}
@@ -124,6 +160,7 @@ function AdminDashboard() {
                 <p className="text-xs text-gray-400 font-medium">
                   Admin Control Panel
                 </p>
+
               </div>
 
             </div>
@@ -376,6 +413,10 @@ function AdminDashboard() {
                 <Complaints />
               )}
 
+              {activeTab === "messages" && (
+                <Messages />
+              )}
+
               {activeTab === "moneyLog" && (
                 <MoneyDonationLog />
               )}
@@ -389,7 +430,10 @@ function AdminDashboard() {
       </div>
 
     </div>
+
   );
+
 }
+
 
 export default AdminDashboard;

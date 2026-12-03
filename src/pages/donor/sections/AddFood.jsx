@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useAuth } from "../../../context/AuthContext";
 
 function AddFood() {
-  const { currentUser, donations, setDonations } = useAuth();
+  const { currentUser, addDonation, uploadImage } = useAuth();
 
   const initialForm = {
     foodName: "",
@@ -18,6 +18,11 @@ function AddFood() {
 
   const [form, setForm] = useState(initialForm);
   const [successMsg, setSuccessMsg] = useState("");
+  const [errorMsg, setErrorMsg] = useState("");
+  // The photo picked from the device (null if none was picked)
+  const [imageFile, setImageFile] = useState(null);
+  // Changes after each submit, so the file input clears too
+  const [photoKey, setPhotoKey] = useState(0);
 
   function handleChange(e) {
     const { name, value } = e.target;
@@ -28,11 +33,26 @@ function AddFood() {
     }));
   }
 
-  function handleSubmit(e) {
+  async function handleSubmit(e) {
     e.preventDefault();
+    setSuccessMsg("");
+    setErrorMsg("");
 
+    // If a photo was picked, upload it first and use the link it returns.
+    // Otherwise use the pasted image link, or the default food image.
+    let imageUrl =
+      form.foodImage ||
+      "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=500";
+
+    if (imageFile) {
+      const uploadedUrl = await uploadImage(imageFile);
+      if (uploadedUrl) {
+        imageUrl = uploadedUrl;
+      }
+    }
+
+    // The backend gives the donation its id, so the frontend does not set one
     const newDonation = {
-      id: `food${Date.now()}`,
       donorId: currentUser.id,
       foodItems: [
         {
@@ -47,18 +67,25 @@ function AddFood() {
       pickupLocation: form.pickupLocation,
       pickupTimeWindow: form.pickupTimeWindow,
       description: form.description,
-      foodImage:
-        form.foodImage ||
-        "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=500",
+      foodImage: imageUrl,
       status: "available",
       requestedBy: null,
+      donorConfirmedAt: null,
       pickedUpAt: null,
       deliveredAt: null,
       distribution: null,
-      createdAt: new Date().toISOString(),
+      rating: null,
     };
 
-    setDonations((prev) => [...prev, newDonation]);
+    // Save the donation in the database.
+    // addDonation returns null when the save fails, so only
+    // show success when it actually returns the saved donation.
+    const saved = await addDonation(newDonation);
+
+    if (!saved) {
+      setErrorMsg("Could not save the donation. Please check that the backend is running and try again.");
+      return;
+    }
 
     setSuccessMsg("Food donation posted successfully!");
 
@@ -66,6 +93,8 @@ function AddFood() {
       ...initialForm,
       pickupLocation: currentUser?.address || "",
     });
+    setImageFile(null);
+    setPhotoKey((prev) => prev + 1);
 
     setTimeout(() => {
       setSuccessMsg("");
@@ -161,6 +190,16 @@ function AddFood() {
                   className="mb-7 p-4 bg-green-50 border border-green-200 rounded-xl text-green-800 font-medium"
                 >
                   ✅ {successMsg}
+                </div>
+              )}
+
+              {/* ERROR MESSAGE */}
+              {errorMsg && (
+                <div
+                  role="alert"
+                  className="mb-7 p-4 bg-red-50 border border-red-200 rounded-xl text-red-700 font-medium"
+                >
+                  ❌ {errorMsg}
                 </div>
               )}
 
@@ -373,6 +412,34 @@ function AddFood() {
                         placeholder="https://example.com/food.jpg"
                         className={inputStyle}
                       />
+                    </div>
+
+                    <div>
+                      <label
+                        htmlFor="foodPhoto"
+                        className={labelStyle}
+                      >
+                        Choose a Food Photo
+                        <span className="ml-2 text-xs text-gray-400">
+                          (Optional)
+                        </span>
+                      </label>
+
+                      <input
+                        key={photoKey}
+                        id="foodPhoto"
+                        type="file"
+                        accept="image/*"
+                        onChange={(e) =>
+                          setImageFile(e.target.files?.[0] || null)
+                        }
+                        className={inputStyle}
+                      />
+
+                      <p className="mt-2 text-xs text-gray-400">
+                        Pick a photo from your device, or paste
+                        an image link above.
+                      </p>
                     </div>
 
                     <div>

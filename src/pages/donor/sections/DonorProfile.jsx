@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useAuth } from "../../../context/AuthContext";
 
 function DonorProfile() {
-  const { currentUser } = useAuth();
+  const { currentUser, updateProfile } = useAuth();
 
   const [form, setForm] = useState({
     name: currentUser?.name || "",
@@ -12,6 +12,7 @@ function DonorProfile() {
 
   const [saved, setSaved] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
+  const [errorMsg, setErrorMsg] = useState("");
 
   // Keep the form in sync when the logged-in user changes
   useEffect(() => {
@@ -34,10 +35,23 @@ function DonorProfile() {
     }));
   }
 
-  function handleSave(e) {
+  // Save the profile in the database
+  async function handleSave(e) {
     e.preventDefault();
 
-    // Demo only — does not update AuthContext or database
+    setErrorMsg("");
+
+    const result = await updateProfile(currentUser.id, {
+      name: form.name,
+      phone: form.phone,
+      address: form.address,
+    });
+
+    if (!result.success) {
+      setErrorMsg("Could not save your profile. Please try again.");
+      return;
+    }
+
     setSaved(true);
     setIsEditing(false);
   }
@@ -51,6 +65,7 @@ function DonorProfile() {
 
     setIsEditing(false);
     setSaved(false);
+    setErrorMsg("");
   }
 
   const donorName = currentUser?.name || "FoodShare Donor";
@@ -233,7 +248,7 @@ function DonorProfile() {
 
             <div className="p-6 sm:p-8">
 
-              {/* DEMO SUCCESS */}
+              {/* SUCCESS MESSAGE */}
               {saved && (
                 <div
                   role="status"
@@ -241,14 +256,24 @@ function DonorProfile() {
                 >
 
                   <p className="font-bold text-green-800">
-                    ✅ Demo profile changes recorded in this form.
+                    ✅ Profile saved successfully!
                   </p>
 
                   <p className="mt-2 text-sm text-green-700">
-                    Changes are not saved to your account or database.
-                    Reloading the page will restore the original information.
+                    Your profile has been updated and saved
+                    in the database.
                   </p>
 
+                </div>
+              )}
+
+              {/* ERROR MESSAGE */}
+              {errorMsg && (
+                <div
+                  role="alert"
+                  className="mb-7 bg-red-50 border border-red-200 rounded-2xl p-5 text-sm font-semibold text-red-700"
+                >
+                  {errorMsg}
                 </div>
               )}
 
@@ -371,7 +396,7 @@ function DonorProfile() {
                       type="submit"
                       className="flex-1 px-6 py-3.5 bg-gradient-to-r from-green-700 to-emerald-500 text-white font-bold rounded-xl hover:shadow-lg transition-all duration-300"
                     >
-                      💚 Save Demo Changes
+                      💚 Save Changes
                     </button>
 
                     <button
@@ -479,25 +504,6 @@ function DonorProfile() {
               </div>
 
             </div>
-
-          </div>
-
-          {/* DEMO NOTICE */}
-          <div className="bg-amber-50 border border-amber-100 rounded-3xl p-7">
-
-            <div className="text-3xl">
-              ⚠️
-            </div>
-
-            <h3 className="mt-4 text-lg font-bold text-amber-900">
-              Profile Editing Notice
-            </h3>
-
-            <p className="mt-3 text-sm text-amber-800 leading-7">
-              Profile editing is currently a demo feature.
-              Changes are stored only in this form's local state
-              and are not saved permanently.
-            </p>
 
           </div>
 

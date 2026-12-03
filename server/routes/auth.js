@@ -83,7 +83,9 @@ router.post("/login", async (req, res) => {
       return res.status(400).json({ message: "ইমেইল বা পাসওয়ার্ড সঠিক নয়।" });
     }
 
-    if (user.status === "pending") {
+    // A user with no status yet is treated as pending too,
+    // so they cannot log in until the admin approves them.
+    if (!user.status || user.status === "pending") {
       return res.status(403).json({ message: "আপনার অ্যাকাউন্ট এখনো অ্যাডমিন অ্যাপ্রুভালের অপেক্ষায় আছে।" });
     }
     if (user.status === "blocked") {
@@ -113,15 +115,34 @@ router.get("/users", async (req, res) => {
 });
 
 // PATCH /api/auth/users/:id
+// Two jobs: admin changes a user's status,
+// or a user updates their own profile (name, phone, address).
+// Email and password are never changed through this route.
 router.patch("/users/:id", async (req, res) => {
   try {
-    const { status } = req.body;
-    if (!["pending", "approved", "blocked"].includes(status)) {
-      return res.status(400).json({ message: "Invalid status." });
+    const { status, name, phone, address } = req.body;
+    const updates = {};
+
+    // Only update status if it was sent, and check it is a valid value
+    if (status !== undefined) {
+      if (!["pending", "approved", "blocked"].includes(status)) {
+        return res.status(400).json({ message: "Invalid status." });
+      }
+      updates.status = status;
     }
+
+    // Profile fields, sent by the profile edit form
+    if (name !== undefined) updates.name = name;
+    if (phone !== undefined) updates.phone = phone;
+    if (address !== undefined) updates.address = address;
+
+    if (Object.keys(updates).length === 0) {
+      return res.status(400).json({ message: "Nothing to update." });
+    }
+
     const user = await User.findByIdAndUpdate(
       req.params.id,
-      { status },
+      updates,
       { new: true }
     );
     if (!user) {

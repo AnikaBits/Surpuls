@@ -8,6 +8,8 @@ import DonorRequests from "./sections/DonorRequests";
 import DonationHistory from "./sections/DonationHistory";
 import DonateFunds from "./sections/DonateFunds";
 import DonorProfile from "./sections/DonorProfile";
+import ComplaintForm from "../../components/ComplaintForm";
+import MessageInbox from "../../components/MessageInbox";
 
 function DonorDashboard() {
   const { currentUser, logout, donations = [] } = useAuth();
@@ -52,6 +54,18 @@ function DonorDashboard() {
       label: "Profile",
       icon: "👤",
       description: "Manage your account",
+    },
+    {
+      id: "complaints",
+      label: "Complaints",
+      icon: "🛡️",
+      description: "File a complaint",
+    },
+    {
+      id: "messages",
+      label: "Messages",
+      icon: "💬",
+      description: "Messages from the admin",
     },
   ];
 
@@ -482,6 +496,10 @@ function DonorDashboard() {
               {activeTab === "donateFunds" && <DonateFunds />}
 
               {activeTab === "profile" && <DonorProfile />}
+
+              {activeTab === "complaints" && <ComplaintForm />}
+
+              {activeTab === "messages" && <MessageInbox />}
 
             </div>
 

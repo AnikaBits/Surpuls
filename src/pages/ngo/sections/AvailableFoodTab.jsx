@@ -6,7 +6,7 @@ function AvailableFoodTab() {
   const {
     currentUser,
     donations = [],
-    setDonations,
+    updateDonation,
     users = [],
   } = useAuth();
 
@@ -60,8 +60,8 @@ function AvailableFoodTab() {
     return donor ? donor.name : "Unknown Donor";
   }
 
-  // Preserve existing request functionality
-  function handleRequest(donationId) {
+  // Send a food request to the donor (saved in the database)
+  async function handleRequest(donationId) {
     if (!currentUser?.id) return;
 
     const donation = donations.find(
@@ -72,17 +72,10 @@ function AvailableFoodTab() {
       return;
     }
 
-    setDonations((previousDonations) =>
-      previousDonations.map((item) =>
-        item.id === donationId && item.status === "available"
-          ? {
-              ...item,
-              status: "requested",
-              requestedBy: currentUser.id,
-            }
-          : item
-      )
-    );
+    await updateDonation(donationId, {
+      status: "requested",
+      requestedBy: currentUser.id,
+    });
 
     setSuccessMsg(
       "Food request submitted successfully! Waiting for donor approval."

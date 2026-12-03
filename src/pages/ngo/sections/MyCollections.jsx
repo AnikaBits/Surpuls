@@ -6,7 +6,7 @@ function MyCollections() {
   const {
     currentUser,
     donations = [],
-    setDonations,
+    updateDonation,
     users = [],
   } = useAuth();
 
@@ -71,8 +71,8 @@ function MyCollections() {
     return matchesSearch && matchesStatus;
   });
 
-  // Preserve existing collection update functionality
-  function advanceStatus(donation) {
+  // Move the collection one step forward (saved in the database)
+  async function advanceStatus(donation) {
     const currentIndex = statusFlow.indexOf(donation.status);
 
     if (
@@ -88,30 +88,17 @@ function MyCollections() {
       status: nextStatus,
     };
 
+    // Save the time the food was collected
     if (nextStatus === "picked_up") {
       updates.pickedUpAt = new Date().toISOString();
     }
 
+    // Save the time the food was delivered
     if (nextStatus === "delivered") {
       updates.deliveredAt = new Date().toISOString();
     }
 
-    setDonations((previousDonations) =>
-      previousDonations.map((item) => {
-        if (
-          item.id !== donation.id ||
-          item.requestedBy !== currentUser?.id ||
-          item.status !== donation.status
-        ) {
-          return item;
-        }
-
-        return {
-          ...item,
-          ...updates,
-        };
-      })
-    );
+    await updateDonation(donation.id, updates);
 
     setSuccessMsg(
       `${donation.foodItems?.[0]?.name || "Food"} status updated to ${formatStatus(

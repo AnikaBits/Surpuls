@@ -1,6 +1,4 @@
-// src/pages/Login.jsx
-// নতুন ডিজাইন, লজিক আগের মতোই: login(email, password) → role অনুযায়ী ড্যাশবোর্ডে।
-// দরকার: components/AuthLayout.jsx, components/LiveStats.jsx (Icon)
+
 
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
@@ -21,12 +19,8 @@ function Login() {
     setForm((prev) => ({ ...prev, [name]: value }));
   }
 
-<<<<<<< HEAD
   // Handle login
   async function handleSubmit(e) {
-=======
-  function handleSubmit(e) {
->>>>>>> surpuls/main
     e.preventDefault();
     setError("");
 
